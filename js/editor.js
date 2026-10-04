@@ -53,6 +53,21 @@
     signPadCanvas: $('signPadCanvas'),
     signClear: $('signClear'),
     signMeta: $('signMeta'),
+    traceRec: $('traceRec'),
+    tracepad: $('tracepad'),
+    tracePadCanvas: $('tracePadCanvas'),
+    traceHint: $('traceHint'),
+    traceClear: $('traceClear'),
+    traceMeta: $('traceMeta'),
+    quoteBar: $('quoteBar'),
+    quoteText: $('quoteText'),
+    quoteApply: $('quoteApply'),
+    quoteDrop: $('quoteDrop'),
+    photoOpts: $('photoOpts'),
+    photoFxRow: $('photoFxRow'),
+    photoFxGroup: $('photoFxGroup'),
+    swPhotoScratch: $('swPhotoScratch'),
+    swPhotoCompare: $('swPhotoCompare'),
     replayBtn: $('replayPrevBtn'),
     popOutBtn: $('popOutBtn'),
     clearBtn: $('clearBtn'),
@@ -289,7 +304,66 @@
     function (k) { state.oracle = k; });
   renderChipGroup(els.gateGroup, C.GATES, 'gate',
     function () { return state.gate; },
-    function (k) { state.gate = k; });
+    function (k) {
+      state.gate = k;
+      updateGateUI();
+      /* 选了描红就引导去录笔迹，避免寄出去一道空门 */
+      if (k === 'trace' && !state.trace) {
+        window.Hanabi.toast('到下面写下 TA 的名字，这道门才有笔迹可描');
+      }
+    });
+  /* 描红门槛：录制板只在选中「描红解锁」时出现 */
+  function updateGateUI() {
+    if (els.traceRec) els.traceRec.hidden = state.gate !== 'trace';
+    /* 板从隐藏变可见后才有尺寸，稍等布局稳定再量一次 */
+    if (state.gate === 'trace') setTimeout(tpSize, 60);
+  }
+  updateGateUI();
+
+  /* ---------- 照片玩法：滤镜 / 刮刮乐 / 双图对比 ---------- */
+  var PHOTO_FX = [
+    { key: '', label: '原色' },
+    { key: 'old', label: '老照片' },
+    { key: 'mono', label: '黑白' }
+  ];
+  if (els.photoFxGroup) {
+    PHOTO_FX.forEach(function (fx) {
+      var label = document.createElement('label');
+      label.className = 'pill';
+      var input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'photoFx';
+      input.value = fx.key;
+      input.checked = fx.key === state.photoFx;
+      var span = document.createElement('span');
+      span.textContent = fx.label;
+      label.appendChild(input);
+      label.appendChild(span);
+      input.addEventListener('change', function () {
+        if (!input.checked) return;
+        state.photoFx = fx.key;
+        scheduleSync();
+      });
+      els.photoFxGroup.appendChild(label);
+    });
+  }
+  if (els.swPhotoScratch) {
+    els.swPhotoScratch.checked = state.photoScratch === 'on';
+    els.swPhotoScratch.addEventListener('change', function () {
+      state.photoScratch = els.swPhotoScratch.checked ? 'on' : 'off';
+      scheduleSync();
+    });
+  }
+  if (els.swPhotoCompare) {
+    els.swPhotoCompare.checked = state.photoCompare === 'on';
+    els.swPhotoCompare.addEventListener('change', function () {
+      state.photoCompare = els.swPhotoCompare.checked ? 'on' : 'off';
+      if (state.photoCompare === 'on' && state.photos.length < 2) {
+        window.Hanabi.toast('双图对比需要两张照片，去上面再添一张');
+      }
+      scheduleSync();
+    });
+  }
 
   /* ---------- 细节开关（布尔开关，'on'/'off'） ---------- */
   [['swTrail', 'trail', '收卡人手指划过卡面，拖出一串主题色微光'],
@@ -511,6 +585,13 @@
         var el = els[pair[0]];
         if (el) el.checked = state[pair[1]] === 'on';
       });
+    /* 照片玩法同步 */
+    document.querySelectorAll('input[name="photoFx"]').forEach(function (inp) {
+      inp.checked = inp.value === state.photoFx;
+    });
+    if (els.swPhotoScratch) els.swPhotoScratch.checked = state.photoScratch === 'on';
+    if (els.swPhotoCompare) els.swPhotoCompare.checked = state.photoCompare === 'on';
+    updateGateUI();
     applyPreviewShell();
     markSwatches(els.accentRow, 'accent', els.accentCustom);
     markSwatches(els.bgRow, 'bg', els.bgCustom);
@@ -652,6 +733,9 @@
     } else {
       els.photoMeta.textContent = '不放照片，纯净文字';
     }
+    /* 照片玩法选项只在有照片时出现 */
+    if (els.photoOpts) els.photoOpts.hidden = !n;
+    if (els.photoFxRow) els.photoFxRow.hidden = !n;
   }
   function syncPhotoState() {
     /* 单张旧字段同步为首张，兼容邮件模板与旧草稿 */
@@ -991,6 +1075,134 @@
   if (state.sign && state.sign.strokes) spStrokes = state.sign.strokes.map(function (s) { return { w: s.w, p: s.p.slice() }; });
   setTimeout(spSize, 60); // 等「内容」页布局稳定后量一次；切到该页再量
 
+  /* ============================================================
+   * 描红门槛录制板：写下 TA 的名字，量化成笔迹存进 state.trace。
+   * 收卡人端会把这笔迹铺成浅底，照着描出来才开门。
+   * ============================================================ */
+  var tpCanvas = els.tracePadCanvas, tpCtx = tpCanvas.getContext('2d');
+  var tpStrokes = [];
+  function tpSize() {
+    var w = tpCanvas.clientWidth, h = tpCanvas.clientHeight;
+    if (!w || !h) return;
+    var d = Math.min(window.devicePixelRatio || 1, 2);
+    tpCanvas.width = Math.round(w * d);
+    tpCanvas.height = Math.round(h * d);
+    tpCtx.setTransform(d, 0, 0, d, 0, 0);
+    tpRedraw();
+  }
+  function tpRedraw() {
+    var w = tpCanvas.clientWidth, h = tpCanvas.clientHeight;
+    tpCtx.clearRect(0, 0, w, h);
+    tpCtx.strokeStyle = 'rgba(35, 37, 32, .85)';
+    tpCtx.lineCap = 'round';
+    tpCtx.lineJoin = 'round';
+    tpStrokes.forEach(function (s) {
+      tpCtx.lineWidth = s.w * (w / 340);
+      tpCtx.beginPath();
+      tpCtx.moveTo(s.p[0] / 4000 * w, s.p[1] / 4000 * h);
+      for (var i = 2; i < s.p.length; i += 2) {
+        tpCtx.lineTo(s.p[i] / 4000 * w, s.p[i + 1] / 4000 * h);
+      }
+      if (s.p.length === 2) tpCtx.lineTo(s.p[0] / 4000 * w + .1, s.p[1] / 4000 * h);
+      tpCtx.stroke();
+    });
+  }
+  function tpCommit() {
+    if (tpStrokes.length) {
+      state.trace = { strokes: tpStrokes };
+      els.tracepad.classList.add('dirty');
+      els.traceMeta.textContent = '笔迹就位 · 收卡人描出来才能开门';
+    } else {
+      state.trace = null;
+      els.tracepad.classList.remove('dirty');
+      els.traceMeta.textContent = '收卡人要照着这笔迹描出来才能开门';
+    }
+  }
+  (function tpBind() {
+    var drawing = false, cur = null, lastX = 0, lastY = 0;
+    function pos(e) {
+      var r = tpCanvas.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    }
+    tpCanvas.addEventListener('pointerdown', function (e) {
+      drawing = true;
+      try { tpCanvas.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件等无活动指针时忽略 */ }
+      var xy = pos(e);
+      lastX = xy[0]; lastY = xy[1];
+      cur = { w: 3, p: [Math.round(xy[0] / tpCanvas.clientWidth * 4000), Math.round(xy[1] / tpCanvas.clientHeight * 4000)] };
+      tpStrokes.push(cur);
+      tpRedraw();
+      e.preventDefault();
+    });
+    tpCanvas.addEventListener('pointermove', function (e) {
+      if (!drawing || !cur) return;
+      var xy = pos(e);
+      var dx = xy[0] - lastX, dy = xy[1] - lastY;
+      if (dx * dx + dy * dy < 4) return; // 采样太密的点丢掉
+      lastX = xy[0]; lastY = xy[1];
+      cur.p.push(Math.round(xy[0] / tpCanvas.clientWidth * 4000), Math.round(xy[1] / tpCanvas.clientHeight * 4000));
+      tpRedraw();
+    });
+    function endStroke() {
+      if (!drawing) return;
+      drawing = false;
+      cur = null;
+      tpCommit();
+    }
+    tpCanvas.addEventListener('pointerup', endStroke);
+    tpCanvas.addEventListener('pointercancel', endStroke);
+  })();
+  els.traceClear.addEventListener('click', function () {
+    tpStrokes = [];
+    tpCommit();
+    tpRedraw();
+  });
+  window.addEventListener('resize', tpSize);
+  if (state.trace && state.trace.strokes) {
+    tpStrokes = state.trace.strokes.map(function (s) { return { w: s.w, p: s.p.slice() }; });
+    els.tracepad.classList.add('dirty');
+  }
+
+  /* ============================================================
+   * 引用式回礼：从「回 TA 一张」进来时，原卡标题带在 replyTitle 里。
+   * 引用条挂在祝福语上方，一键写进正文当引言，也可不用。
+   * ============================================================ */
+  function updateQuoteUI() {
+    var has = !!state.replyTitle;
+    if (els.quoteBar) els.quoteBar.hidden = !has;
+    if (has && els.quoteText) {
+      els.quoteText.textContent = '回礼 · TA 寄来的是「' + state.replyTitle + '」，现在换你回一张';
+    }
+  }
+  updateQuoteUI();
+  if (els.quoteApply) {
+    els.quoteApply.addEventListener('click', function () {
+      var src = state.replyTitle;
+      if (!src) return;
+      var quote = '你的「' + src + '」收到了，\n这次换我回你一张——';
+      var old = els.message.value;
+      /* 已经引过就不重复插 */
+      if (old.indexOf(quote) === 0) {
+        window.Hanabi.toast('已经在正文里了');
+        return;
+      }
+      var next = (quote + '\n\n' + old).slice(0, C.LIMITS.message);
+      state.message = next;
+      els.message.value = next;
+      dirty.message = true;
+      updateCount();
+      scheduleSync();
+      window.Hanabi.toast('引言已写进正文，可以再润色');
+    });
+  }
+  if (els.quoteDrop) {
+    els.quoteDrop.addEventListener('click', function () {
+      state.replyTitle = '';
+      updateQuoteUI();
+      scheduleSync();
+    });
+  }
+
   /* ---------- 文案工具：帮你起两句 / 插入分页 ---------- */
   els.blessBtn.addEventListener('click', function () {
     var msg = C.composeBlessing();
@@ -1290,6 +1502,12 @@
     if (!sLink.photos.length && state.photos.length) stripped.push('照片');
     else if (sLink.photos.length < state.photos.length) stripped.push('部分照片');
     if (sLink.custom === 'off' && state.custom !== 'off') stripped.push('信笺');
+    /* 门槛缺素材：照常寄出，播放端自动放行（绝不把 TA 锁在门外） */
+    if (state.gate === 'trace' && !state.trace) {
+      window.Hanabi.toast('提示：描红门槛还没写下名字，这道门不会出现');
+    } else if (state.gate === 'jigsaw' && !state.photos.length) {
+      window.Hanabi.toast('提示：照片拼图门槛还没有照片，这道门不会出现');
+    }
     sendCode(false).then(function (code) {
       var link = C.buildCardURLCode(code);
       els.linkBox.hidden = false;
@@ -1749,6 +1967,18 @@
     state.custom = 'off';
     els.customFile.value = '';
     updateCustomUI();
+    /* 描红笔迹 / 回礼引用 / 照片玩法一并复位 */
+    state.trace = null;
+    tpStrokes = [];
+    tpCommit();
+    tpRedraw();
+    state.replyTitle = '';
+    updateQuoteUI();
+    state.photoFx = '';
+    state.photoScratch = 'off';
+    state.photoCompare = 'off';
+    if (els.swPhotoScratch) els.swPhotoScratch.checked = false;
+    if (els.swPhotoCompare) els.swPhotoCompare.checked = false;
     markChecks();
     scheduleSync();
     window.Hanabi.toast('已清空，从头开始');
@@ -1831,4 +2061,8 @@
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     });
   });
+
+  /* 同一标签页里换了一条预填链接（仅 hash 变化、不重载）时，整页刷新，
+     确保 hash 预填生效（与播放端同一约定） */
+  window.addEventListener('hashchange', function () { location.reload(); });
 })();

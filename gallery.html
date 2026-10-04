@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f8f7f3">
+  <meta name="description" content="花火贺卡 · 灵感集市：一张张精选的会动的贺卡，点开即播。">
+  <meta property="og:title" content="花火贺卡 · 灵感集市">
+  <meta property="og:description" content="一张张精选的会动的贺卡，点开即播；看中了哪张，回编辑器改成你的名字就能寄出。">
+  <meta property="og:image" content="https://hanabi-sigma.vercel.app/assets/share.jpg">
+  <meta property="og:url" content="https://hanabi-sigma.vercel.app/gallery.html">
+  <meta property="og:type" content="website">
+  <title>灵感集市 · 花火贺卡</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23d8b46a'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%23191408' font-family='serif' font-weight='700'%3E%E8%8A%B1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* 灵感集市页专属排面：复用全站纸白变量与按钮，仅补集市自身的栅格 */
+    body { min-height: 100vh; }
+    .gal-page {
+      position: relative; /* 抬到固定背景层 .bg 之上（同 .page 的做法） */
+      z-index: 1;
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 20px 56px;
+    }
+    .gal-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 34px 0 6px;
+    }
+    .gal-head h1 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: .3em;
+      text-indent: .3em;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .gal-head .gal-links { display: flex; gap: 6px; }
+    .gal-sub {
+      margin: 0 0 30px;
+      font-size: 12.5px;
+      letter-spacing: .1em;
+      color: var(--ink-faint);
+    }
+    .gal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .g-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 14px 14px;
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .3s var(--settle), box-shadow .3s ease, border-color .2s ease;
+    }
+    .g-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--hairline-strong);
+      box-shadow: 0 16px 34px rgba(30, 32, 26, .13);
+    }
+    .g-card:active { transform: translateY(-1px) scale(.99); }
+    .g-sw {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 9px;
+      overflow: hidden;
+      margin-bottom: 8px;
+      position: relative;
+    }
+    .g-sw canvas { display: block; width: 100%; height: 100%; }
+    .g-oc {
+      position: absolute;
+      top: 8px; left: 8px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(35, 37, 32, .5);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: .18em;
+      text-indent: .18em;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .g-name {
+      font-family: var(--font-song);
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: .16em;
+      color: var(--ink);
+    }
+    .g-desc {
+      font-size: 11.5px;
+      letter-spacing: .08em;
+      color: var(--ink-soft);
+    }
+    .g-meta {
+      margin-top: 3px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: .14em;
+      color: var(--ink-faint);
+    }
+    .g-foot {
+      margin-top: 34px;
+      padding-top: 18px;
+      border-top: 1px solid var(--hairline);
+      font-size: 12px;
+      line-height: 2;
+      letter-spacing: .06em;
+      color: var(--ink-faint);
+    }
+    .g-foot code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+    .g-foot a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
+
+  <div class="gal-page">
+    <header class="gal-head">
+      <h1>灵感集市</h1>
+      <nav class="gal-links">
+        <a class="btn btn-text" href="index.html">去做一张 ›</a>
+        <a class="btn btn-text" href="https://github.com/FANG050829/Hanabi" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+    <p class="gal-sub">精选的会动的贺卡，点开即播；看中了哪张，回编辑器改上你的名字就能寄出。</p>
+    <main class="gal-grid" id="galGrid" aria-label="精选贺卡列表"></main>
+    <footer class="g-foot">
+      想被收录？在编辑器里做好你的卡、生成链接，把 <code>#</code> 后面那串代码（<code>c1.</code> 开头）
+      加进 <code>js/gallery.js</code>，提个 PR 就行——本页零后端，这个文件就是全部数据。<br>
+      请勿收录带音乐、照片、密语等私人内容的卡；官方会不定期挑选补充。
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/themes.js"></script>
+  <script src="js/gallery.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var C = window.Hanabi.Config;
+      var TH = window.Hanabi.Themes;
+      var grid = document.getElementById('galGrid');
+      var engines = [];
+
+      (window.HANABI_GALLERY || []).forEach(function (item) {
+        var cfg = C.fromHash('#' + item.code);
+        var theme = TH.get(cfg.theme);
+        var fortune = C.fortuneOf(item.code);
+        var oc = C.OCCASIONS[cfg.occasion];
+
+        var card = document.createElement('a');
+        card.className = 'g-card';
+        card.href = C.buildCardURLCode(item.code);
+        var sw = document.createElement('i');
+        sw.className = 'g-sw';
+        sw.style.background =
+          'radial-gradient(120% 120% at 30% 20%,' + theme.swatch[0] + ' 0%,transparent 55%),' + theme.swatch[1];
+        var ocChip = document.createElement('span');
+        ocChip.className = 'g-oc';
+        ocChip.textContent = oc ? oc.label : '贺卡';
+        sw.appendChild(ocChip);
+        var canvas = document.createElement('canvas');
+        sw.appendChild(canvas);
+
+        var name = document.createElement('span');
+        name.className = 'g-name';
+        name.textContent = item.name || cfg.title;
+        var desc = document.createElement('span');
+        desc.className = 'g-desc';
+        desc.textContent = item.desc || cfg.title;
+        var meta = document.createElement('span');
+        meta.className = 'g-meta';
+        meta.textContent = fortune.no + ' · ' + fortune.text;
+
+        card.appendChild(sw);
+        card.appendChild(name);
+        card.appendChild(desc);
+        card.appendChild(meta);
+        grid.appendChild(card);
+
+        engines.push({
+          card: card,
+          canvas: canvas,
+          theme: cfg.theme,
+          effect: cfg.effect,
+          live: null
+        });
+      });
+
+      /* 静态时是一帧预演，悬停原地变实况（与编辑器灵感条同一套做法） */
+      function mount(e, live) {
+        if (e.live) { e.live.stop(); e.live = null; }
+        e.live = window.Hanabi.Effects.mount(e.canvas, e.effect, {
+          palette: TH.get(e.theme).palette,
+          light: TH.get(e.theme).light === true,
+          density: 0.9,
+          text: '',
+          reduced: !live
+        });
+      }
+      engines.forEach(function (e) {
+        mount(e, false);
+        e.card.addEventListener('pointerenter', function () { mount(e, true); });
+        e.card.addEventListener('pointerleave', function () { mount(e, false); });
+      });
+    })();
+  </script>
+</body>
+</html>

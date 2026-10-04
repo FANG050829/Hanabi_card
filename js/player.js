@@ -100,6 +100,22 @@
     gsTrack: $('gsTrack'),
     gsFill: $('gsFill'),
     gsThumb: $('gsThumb'),
+    wishBox: $('wishBox'),
+    wishText: $('wishText'),
+    wishGo: $('wishGo'),
+    wishSkip: $('wishSkip'),
+    gateTrace: $('gateTrace'),
+    gtUnder: $('gtUnder'),
+    gtCv: $('gtCv'),
+    gateJigsaw: $('gateJigsaw'),
+    jzGrid: $('jzGrid'),
+    photoScratchCv: $('photoScratchCv'),
+    photoCmp: $('photoCmp'),
+    cmpBox: $('cmpBox'),
+    cmpAfter: $('cmpAfter'),
+    cmpBefore: $('cmpBefore'),
+    cmpTop: $('cmpTop'),
+    cmpHandle: $('cmpHandle'),
     canvas: $('fx'),
     replay: $('replayBtn'),
     make: $('makeBtn'),
@@ -239,10 +255,16 @@
     /* 版式大类：portrait 手机竖屏 / scroll 横卷 / folding 屏风（CSS 按属性重排，窄屏自动回退竖屏） */
     document.body.setAttribute('data-layout', cfg.layout === 'scroll' || cfg.layout === 'folding' ? cfg.layout : 'portrait');
     /* ---------- 网红效果大礼包的开关位 ---------- */
-    /* 开场方式：刮刮卡/拂晓雾（预览会自动完成，锁卡保持信封，解锁后重算） */
-    var opening = (!locked && !PREVIEW && (cfg.opening === 'scratch' || cfg.opening === 'fog')) ? cfg.opening : 'auto';
+    /* 开场方式：刮刮卡/拂晓雾/许愿天灯（预览会自动完成，锁卡保持信封，解锁后重算） */
+    var opening = (!locked && !PREVIEW &&
+      (cfg.opening === 'scratch' || cfg.opening === 'fog' || cfg.opening === 'wish')) ? cfg.opening : 'auto';
     document.body.classList.toggle('open-scratch', opening === 'scratch');
     document.body.classList.toggle('open-fog', opening === 'fog');
+    document.body.classList.toggle('open-wish', opening === 'wish');
+    if (el.wishBox) {
+      el.wishBox.hidden = opening !== 'wish';
+      if (opening === 'wish' && el.wishText) el.wishText.value = '';
+    }
     if (el.scratchCard) {
       el.scratchCard.hidden = opening !== 'scratch';
       if (opening === 'scratch') {
@@ -262,7 +284,9 @@
     var openHint = el.overlay.querySelector('.open-hint');
     if (openHint) {
       openHint.textContent = opening === 'scratch' ? '用指尖刮开涂层'
-        : opening === 'fog' ? '指尖轻拂 · 拨开晨雾' : '点 按 开 启';
+        : opening === 'fog' ? '指尖轻拂 · 拨开晨雾'
+        : opening === 'wish' ? '写一句心愿 · 放一盏天灯'
+        : '点 按 开 启';
     }
     /* 收尾互动皮肤：求签筒 / 拆盲盒（同一套交互逻辑，不同外观） */
     document.body.classList.toggle('oracle-box', cfg.oracle === 'blindbox');
@@ -275,6 +299,9 @@
     /* 随音乐律动（频谱条） */
     setupSpectrum();
     refreshPhotos();
+    /* 照片滤镜：老照片 / 黑白（双图对比的皮肤在 presentPhotos 里挂） */
+    el.photoFig.classList.toggle('fx-old', cfg.photoFx === 'old');
+    el.photoFig.classList.toggle('fx-mono', cfg.photoFx === 'mono');
     el.envLetterTo.textContent = cfg.to;
     /* 微信等环境里，标题栏跟随卡片内容 */
     document.title = '有一张给「' + cfg.to + '」的贺卡';
@@ -391,7 +418,8 @@
     });
   }
 
-  /* 照片：一叠拍立得（新卡 photos 数组，旧链接单张 photo 兼容） */
+  /* 照片：一叠拍立得（新卡 photos 数组，旧链接单张 photo 兼容）；
+   * 双图对比模式下前两张变成左右擦除的对比台 */
   var photos = [];
   var photoIdx = 0;
   function refreshPhotos() {
@@ -411,16 +439,158 @@
     }
   }
 
+  /* ---------- 照片登台：普通一叠 / 双图对比，二选一 ---------- */
+  function presentPhotos() {
+    if (!photos.length) return;
+    var useCmp = cfg.photoCompare === 'on' && photos.length >= 2;
+    el.photoFig.hidden = useCmp;
+    el.photoCmp.hidden = !useCmp;
+    el.photoWrap.classList.add('show');
+    if (useCmp) {
+      el.cmpBox.classList.remove('fx-old', 'fx-mono');
+      if (cfg.photoFx) el.cmpBox.classList.add('fx-' + cfg.photoFx);
+      el.cmpBefore.src = photos[0];
+      el.cmpAfter.src = photos[1];
+      setCmpPos(50);
+      syncCmpImgWidth();
+    } else {
+      showPhoto(0);
+      armPhotoScratch();
+    }
+  }
+
+  /* ---------- 双图对比：拖把手左右擦开 ---------- */
+  function setCmpPos(pct) {
+    var p = clamp(pct, 6, 94);
+    el.cmpHandle.style.left = p.toFixed(2) + '%';
+    el.cmpTop.style.width = p.toFixed(2) + '%';
+  }
+  function syncCmpImgWidth() {
+    var w = el.cmpBox.clientWidth;
+    if (w) el.cmpBefore.style.width = w + 'px';
+  }
+  (function bindCmp() {
+    var dragging = false;
+    el.cmpBox.addEventListener('pointerdown', function (e) {
+      e.stopPropagation();
+      dragging = true;
+      try { el.cmpBox.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      moveCmp(e);
+    });
+    el.cmpBox.addEventListener('pointermove', function (e) {
+      if (dragging) moveCmp(e);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      el.cmpBox.addEventListener(ev, function () { dragging = false; });
+    });
+    function moveCmp(e) {
+      var r = el.cmpBox.getBoundingClientRect();
+      if (!r.width) return;
+      setCmpPos((e.clientX - r.left) / r.width * 100);
+    }
+  })();
+  window.addEventListener('resize', syncCmpImgWidth);
+  /* 对比图换源后按图片盒宽度重排里层 */
+  el.cmpBefore.addEventListener('load', syncCmpImgWidth);
+
+  /* ---------- 照片刮刮乐：拍立得盖一层银膜，刮开才见照片 ---------- */
+  var photoScratchOn = false, photoScratchDone = false;
+  function armPhotoScratch() {
+    photoScratchOn = cfg.photoScratch === 'on' && !!el.photoScratchCv;
+    photoScratchDone = false;
+    if (!photoScratchOn) { el.photoScratchCv.hidden = true; return; }
+    /* 涂层等照片 img 布局就位后再盖（src 已在 showPhoto 设置） */
+    el.photoScratchCv.classList.remove('cleared');
+    paintPhotoCoating();
+  }
+  function paintPhotoCoating() {
+    var cv = el.photoScratchCv;
+    var w = el.photoImg.clientWidth, h = el.photoImg.clientHeight;
+    if (!w || !h) { setTimeout(function () { if (photoScratchOn && !photoScratchDone) paintPhotoCoating(); }, 80); return; }
+    cv.hidden = false;
+    var d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(w * d);
+    cv.height = Math.round(h * d);
+    var c = cv.getContext('2d');
+    c.setTransform(d, 0, 0, d, 0, 0);
+    paintCoating(c, w, h, '刮 开 看 照 片');
+  }
+  /* 每次换照片（src 变化触发 load）重新盖一层 */
+  el.photoImg.addEventListener('load', function () {
+    if (photoScratchOn && !photoScratchDone) paintPhotoCoating();
+  });
+  (function bindPhotoScratch() {
+    var cv = el.photoScratchCv;
+    var erasing = false, moves = 0;
+    function pos(e) {
+      var r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    function erase(p) {
+      var c = cv.getContext('2d');
+      c.globalCompositeOperation = 'destination-out';
+      var g = c.createRadialGradient(p.x, p.y, 6, p.x, p.y, 24);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(p.x, p.y, 24, 0, TAU);
+      c.fill();
+      c.globalCompositeOperation = 'source-over';
+    }
+    function progress() {
+      var d = Math.min(window.devicePixelRatio || 1, 2);
+      var step = Math.max(7, Math.round(14 * d));
+      var cleared = 0, total = 0, data;
+      try { data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; } catch (e) { return 0; }
+      for (var y = 0; y < cv.height; y += step) {
+        for (var x = 0; x < cv.width; x += step) {
+          total++;
+          if (data[(y * cv.width + x) * 4 + 3] < 40) cleared++;
+        }
+      }
+      return cleared / Math.max(1, total);
+    }
+    function check() {
+      if (photoScratchOn && !photoScratchDone && progress() >= 0.5) {
+        photoScratchDone = true;
+        cv.classList.add('cleared');
+        later(function () { cv.hidden = true; }, 700);
+      }
+    }
+    cv.addEventListener('pointerdown', function (e) {
+      if (!photoScratchOn || photoScratchDone) return;
+      e.stopPropagation();
+      erasing = true;
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      erase(pos(e));
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!erasing || photoScratchDone) return;
+      e.stopPropagation();
+      erase(pos(e));
+      if (++moves % 12 === 0) check();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      cv.addEventListener(ev, function () {
+        erasing = false;
+        if (!photoScratchDone) check();
+      });
+    });
+  })();
+
   el.stage.addEventListener('pointerdown', function (e) {
     if (!opened) return;
-    if (e.target && e.target.closest && e.target.closest('button, a, figure')) return;
+    if (e.target && e.target.closest && e.target.closest('button, a, figure, .photo-cmp')) return;
     /* 多页祝福：翻页优先；末页之后点屏才赠心 */
     if (awaitingPage) { advancePage(); return; }
     spawnHeart(e.clientX, e.clientY);
   });
-  /* 照片：多张轻触翻页（长按放大），单张轻触放大/还原 */
+  /* 照片：多张轻触翻页（长按放大），单张轻触放大/还原；
+   * 刮刮乐涂层没刮开前先不响应翻页/放大 */
   el.photoFig.addEventListener('click', function (e) {
     e.stopPropagation();
+    if (photoScratchOn && !photoScratchDone) return;
     if (pressZoomed) { pressZoomed = false; return; }
     if (photos.length > 1) {
       el.photoFig.classList.remove('swap');
@@ -851,7 +1021,7 @@
   /* ============================================================
    * 开场·刮刮卡：涂层下的致意与标题，刮够四成五自动开卡
    * ============================================================ */
-  function paintCoating(c, w, h) {
+  function paintCoating(c, w, h, label) {
     var g = c.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, '#eae4d4');
     g.addColorStop(0.5, '#d9d2c0');
@@ -866,7 +1036,7 @@
     c.font = '600 15px "Songti SC", "Noto Serif SC", serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText('刮 开 这 张 卡', w / 2, h / 2);
+    c.fillText(label || '刮 开 这 张 卡', w / 2, h / 2);
     c.strokeStyle = 'rgba(110,100,80,.32)';
     c.setLineDash([5, 4]);
     c.strokeRect(9.5, 9.5, w - 19, h - 19);
@@ -1012,14 +1182,36 @@
   }
 
   /* ============================================================
-   * 开启门槛·滑动解锁：拖圆钮到最右才见开场浮层
+   * 开启门槛：滑动解锁 / 描红解锁 / 照片拼图。
+   * 三道门共用闸口 gateActive：门没过，开场浮层收不到点按。
    * ============================================================ */
-  var sliderGateActive = false, gateSliderDone = false;
+  var gateActive = false;
+  var gateSliderDone = false, gateTraceDone = false, gateJigsawDone = false;
   function maybeShowGate() {
-    if (PREVIEW || gateSliderDone || !el.gateSlider) return;
-    if (cfg.gate !== 'slider') return;
-    sliderGateActive = true;
-    el.gateSlider.hidden = false;
+    if (PREVIEW || gateActive) return;
+    if (cfg.gate === 'slider') {
+      if (gateSliderDone || !el.gateSlider) return;
+      gateActive = true;
+      el.gateSlider.hidden = false;
+    } else if (cfg.gate === 'trace') {
+      var strokes = cfg.trace && cfg.trace.strokes;
+      /* 没录笔迹的旧链接：门自动放行，绝不把卡锁死 */
+      if (gateTraceDone || !strokes || !strokes.length || !el.gateTrace) return;
+      gateActive = true;
+      el.gateTrace.hidden = false;
+      initGateTrace(strokes);
+    } else if (cfg.gate === 'jigsaw') {
+      if (gateJigsawDone || !photos.length || !el.gateJigsaw) return;
+      gateActive = true;
+      el.gateJigsaw.hidden = false;
+      initGateJigsaw();
+    }
+  }
+  function hideGateOverlays() {
+    if (el.gateSlider) el.gateSlider.hidden = true;
+    if (el.gateTrace) el.gateTrace.hidden = true;
+    if (el.gateJigsaw) el.gateJigsaw.hidden = true;
+    gateActive = false;
   }
   function bindGateSlider() {
     if (!el.gateSlider) return;
@@ -1039,7 +1231,7 @@
     function gatePass() {
       if (gateSliderDone) return;
       gateSliderDone = true;
-      sliderGateActive = false;
+      gateActive = false;
       thumb.style.transition = '';
       setX(max || 200);
       el.gateSlider.classList.add('done');
@@ -1076,6 +1268,268 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gatePass(); }
     });
   }
+
+  /* ---------- 描红解锁：制作者的笔迹铺成浅底，收卡人照着描出来 ---------- */
+  function paintTracePath(c, w, h, strokes, budget, color, width) {
+    c.strokeStyle = color;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (var i = 0; i < strokes.length && budget > 0; i++) {
+      var s = strokes[i];
+      c.lineWidth = Math.max(1, width * (s.w / 3));
+      c.beginPath();
+      var x0 = s.p[0] / 4000 * w, y0 = s.p[1] / 4000 * h;
+      c.moveTo(x0, y0);
+      var drawn = 0;
+      for (var j = 2; j < s.p.length && budget > 0; j += 2) {
+        var x1 = s.p[j] / 4000 * w, y1 = s.p[j + 1] / 4000 * h;
+        var dx = x1 - x0, dy = y1 - y0;
+        var segLen = Math.sqrt(dx * dx + dy * dy) / w; // 归一化长度
+        if (drawn + segLen <= budget) {
+          c.lineTo(x1, y1);
+          drawn += segLen;
+        } else {
+          var k = (budget - drawn) / (segLen || 1);
+          c.lineTo(x0 + dx * k, y0 + dy * k);
+          drawn = budget;
+        }
+        x0 = x1; y0 = y1;
+      }
+      if (s.p.length === 2) { c.lineTo(x0 + .1, y0); drawn += .003; }
+      c.stroke();
+      budget -= drawn;
+    }
+  }
+  /* 点到线段的最短距离平方（描红匹配用） */
+  function segDist2(px, py, seg) {
+    var ax = seg[0], ay = seg[1];
+    var dx = seg[2] - ax, dy = seg[3] - ay;
+    var len2 = dx * dx + dy * dy;
+    var t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+    t = clamp(t, 0, 1);
+    var cx = ax + dx * t - px, cy = ay + dy * t - py;
+    return cx * cx + cy * cy;
+  }
+  function initGateTrace(strokes) {
+    var pad = document.querySelector('.gt-pad');
+    var under = el.gtUnder, cv = el.gtCv;
+    var samples = [], userSegs = [];
+    var traceDone = false;
+    function sizeAll() {
+      var w = pad.clientWidth, h = pad.clientHeight;
+      if (!w || !h) return false;
+      var d = Math.min(window.devicePixelRatio || 1, 2);
+      [under, cv].forEach(function (c) {
+        c.width = Math.round(w * d);
+        c.height = Math.round(h * d);
+        c.getContext('2d').setTransform(d, 0, 0, d, 0, 0);
+      });
+      /* 浅底模板：淡墨铺一遍，让 TA 知道描什么 */
+      var uc = under.getContext('2d');
+      uc.clearRect(0, 0, w, h);
+      paintTracePath(uc, w, h, strokes, 1, 'rgba(35,37,32,.16)', 3.4);
+      /* 采样模板点（CSS 像素），描红覆盖率达到六成即算描好 */
+      samples = [];
+      strokes.forEach(function (s) {
+        for (var j = 0; j < s.p.length; j += 2) {
+          samples.push([s.p[j] / 4000 * w, s.p[j + 1] / 4000 * h]);
+        }
+      });
+      var stride = Math.max(1, Math.ceil(samples.length / 220));
+      if (stride > 1) samples = samples.filter(function (_, i) { return i % stride === 0; });
+      return true;
+    }
+    if (!sizeAll()) { setTimeout(function () { if (!gateTraceDone) initGateTrace(strokes); }, 60); return; }
+    function accentColor() {
+      return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5f7d72';
+    }
+    function coverage() {
+      var R = Math.max(24, pad.clientWidth * 0.075);
+      var R2 = R * R;
+      var covered = 0;
+      for (var i = 0; i < samples.length; i++) {
+        var sp = samples[i];
+        for (var k = 0; k < userSegs.length; k++) {
+          if (segDist2(sp[0], sp[1], userSegs[k]) <= R2) { covered++; break; }
+        }
+      }
+      return covered / Math.max(1, samples.length);
+    }
+    function pass() {
+      if (traceDone) return;
+      traceDone = true;
+      gateTraceDone = true;
+      var w = pad.clientWidth, h = pad.clientHeight;
+      var c = cv.getContext('2d');
+      c.clearRect(0, 0, w, h);
+      paintTracePath(c, w, h, strokes, 1, accentColor(), 3.6);
+      burst('confetti');
+      el.gateTrace.classList.add('done');
+      gateActive = false;
+      later(function () { el.gateTrace.hidden = true; }, 620);
+    }
+    var drawing = false, lastX = 0, lastY = 0, moves = 0;
+    function pos(e) {
+      var r = cv.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    }
+    cv.addEventListener('pointerdown', function (e) {
+      if (traceDone) return;
+      drawing = true;
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      var xy = pos(e);
+      lastX = xy[0]; lastY = xy[1];
+      e.preventDefault();
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!drawing || traceDone) return;
+      var xy = pos(e);
+      var dx = xy[0] - lastX, dy = xy[1] - lastY;
+      if (dx * dx + dy * dy < 4) return;
+      userSegs.push([lastX, lastY, xy[0], xy[1]]);
+      var c = cv.getContext('2d');
+      c.strokeStyle = accentColor();
+      c.lineWidth = 3.4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(lastX, lastY);
+      c.lineTo(xy[0], xy[1]);
+      c.stroke();
+      lastX = xy[0]; lastY = xy[1];
+      if (++moves % 14 === 0 && coverage() >= 0.62) pass();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      cv.addEventListener(ev, function () {
+        drawing = false;
+        if (!traceDone && userSegs.length && coverage() >= 0.62) pass();
+      });
+    });
+    el.gateTrace.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pass(); }
+    });
+    /* 描红过程中窗口变形：重铺模板（描红进度重来，操作很短，可接受） */
+    window.addEventListener('resize', function () {
+      if (traceDone || el.gateTrace.hidden) return;
+      userSegs = [];
+      sizeAll();
+    });
+  }
+
+  /* ---------- 照片拼图门槛：轻触两块交换，拼回完整照片 ---------- */
+  function initGateJigsaw() {
+    var grid = el.jzGrid;
+    grid.innerHTML = '';
+    grid.classList.remove('solved');
+    var N = 9, order = [], i;
+    for (i = 0; i < N; i++) order.push(i);
+    for (i = 0; i < 28; i++) {
+      var a = (Math.random() * N) | 0, b = (Math.random() * N) | 0;
+      var t = order[a]; order[a] = order[b]; order[b] = t;
+    }
+    if (order.every(function (v, idx) { return v === idx; })) {
+      t = order[0]; order[0] = order[1]; order[1] = t;
+    }
+    var picked = null;
+    function checkSolved() {
+      var kids = grid.querySelectorAll('.jz-tile');
+      for (var k = 0; k < kids.length; k++) {
+        if (Number(kids[k].getAttribute('data-n')) !== k) return;
+      }
+      gateJigsawDone = true;
+      grid.classList.add('solved');
+      burst('confetti');
+      gateActive = false;
+      later(function () { el.gateJigsaw.classList.add('done'); }, 320);
+      later(function () { el.gateJigsaw.hidden = true; }, 900);
+    }
+    for (i = 0; i < N; i++) {
+      (function (n) {
+        var tile = document.createElement('div');
+        tile.className = 'jz-tile';
+        tile.setAttribute('data-n', String(n));
+        tile.style.backgroundImage = 'url("' + photos[0] + '")';
+        tile.style.backgroundPosition = ((n % 3) * 50) + '% ' + (Math.floor(n / 3) * 50) + '%';
+        tile.addEventListener('click', function () {
+          if (gateJigsawDone) return;
+          if (!picked) {
+            picked = tile;
+            tile.classList.add('pick');
+            return;
+          }
+          if (picked === tile) { tile.classList.remove('pick'); picked = null; return; }
+          /* DOM 位置对调：两块互换 */
+          var marker = document.createElement('div');
+          grid.insertBefore(marker, picked);
+          grid.insertBefore(picked, tile);
+          grid.insertBefore(tile, marker);
+          grid.removeChild(marker);
+          picked.classList.remove('pick');
+          picked = null;
+          checkSolved();
+        });
+        grid.appendChild(tile);
+      })(order[i]);
+    }
+    el.gateJigsaw.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        gateJigsawDone = true;
+        grid.classList.add('solved');
+        burst('confetti');
+        gateActive = false;
+        later(function () { el.gateJigsaw.hidden = true; }, 500);
+      }
+    });
+  }
+
+  /* ============================================================
+   * 开场·许愿天灯：写一句心愿放上天，灯升起来贺卡才开始。
+   * 心愿只留在收卡人自己的浏览器里，不写进链接。
+   * ============================================================ */
+  var wishReleased = false;
+  function spawnWishLanterns(text) {
+    var W = window.innerWidth, H = window.innerHeight;
+    function lantern(x, y, size, dur, delay, isMain) {
+      var lamp = document.createElement('div');
+      lamp.className = 'wish-lantern' + (isMain ? ' main' : '');
+      lamp.style.left = x + 'px';
+      lamp.style.top = y + 'px';
+      lamp.style.width = size + 'px';
+      lamp.style.animationDuration = dur + 's';
+      lamp.style.animationDelay = delay + 's';
+      if (isMain && text) {
+        var t = document.createElement('span');
+        t.className = 'wl-text';
+        t.textContent = text;
+        lamp.appendChild(t);
+      }
+      lamp.appendChild(document.createElement('i'));
+      document.body.appendChild(lamp);
+      setTimeout(function () { if (lamp.parentNode) lamp.parentNode.removeChild(lamp); }, (delay + dur) * 1000 + 500);
+    }
+    lantern(W / 2 - 27, H * 0.6, 54, 3.6, 0, true);
+    lantern(W / 2 - 96, H * 0.7, 32, 4.0, 0.4, false);
+    lantern(W / 2 + 64, H * 0.74, 27, 4.4, 0.65, false);
+  }
+  function releaseWish() {
+    if (opened || wishReleased) return;
+    wishReleased = true;
+    var text = ((el.wishText && el.wishText.value) || '').trim().slice(0, 18);
+    if (el.wishBox) el.wishBox.hidden = true;
+    if (!REDUCED) spawnWishLanterns(text);
+    later(completeOpening, REDUCED ? 80 : 1250);
+  }
+  if (el.wishGo) el.wishGo.addEventListener('click', function (e) {
+    e.stopPropagation();
+    releaseWish();
+  });
+  if (el.wishSkip) el.wishSkip.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!opened) completeOpening();
+  });
+  if (el.wishText) el.wishText.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); releaseWish(); }
+  });
 
   /* ============================================================
    * 随音乐律动：把正在播的 BGM 接进分析器，画一条频谱
@@ -1358,10 +1812,7 @@
     /* 生日卡此阶段的主 CTA 是「吹蜡烛」按钮：提示语与按钮会在窄布局下
      * 贴到同一区域，先让位，吹灭后（revealSignature）再补上赠心提示 */
     if (!cake) showHint('轻触屏幕 · 赠一颗心');
-    if (photos.length) {
-      showPhoto(0);
-      el.photoWrap.classList.add('show');
-    }
+    if (photos.length) presentPhotos();
     if (cake) {
       /* 生日：出现蛋糕和蜡烛，等 TA 吹灭（或对着麦克风吹） */
       el.cakeWrap.classList.add('show');
@@ -1458,10 +1909,11 @@
     setupSpectrum(); /* 音频就位后挂频谱分析 */
   }
   function activeOpening() {
-    return (!locked && !PREVIEW && (cfg.opening === 'scratch' || cfg.opening === 'fog')) ? cfg.opening : 'auto';
+    return (!locked && !PREVIEW &&
+      (cfg.opening === 'scratch' || cfg.opening === 'fog' || cfg.opening === 'wish')) ? cfg.opening : 'auto';
   }
   function openCard() {
-    if (opened || locked || gateOn || sliderGateActive) return;
+    if (opened || locked || gateOn || gateActive) return;
     if (activeOpening() !== 'auto') return;
     opened = true;
     beginPlayback();
@@ -1475,9 +1927,9 @@
       later(hideOverlay, 950);
     }
   }
-  /* 刮刮卡/拂晓雾完成后的统一入口：同样借这次手势解锁音频 */
+  /* 刮刮卡/拂晓雾/许愿天灯完成后的统一入口：同样借这次手势解锁音频 */
   function completeOpening() {
-    if (opened || locked || gateOn || sliderGateActive) return;
+    if (opened || locked || gateOn || gateActive) return;
     opened = true;
     beginPlayback();
     hideOverlay();
@@ -1589,7 +2041,9 @@
         refreshMakeHref();
         el.skip.classList.add('show');
         checkTimeGate(); // 若同时设了定时，先过门
-        if (!gateOn) openCard();
+        /* 锁后还有门槛（滑动/描红/拼图）的话，先把门亮出来 */
+        if (!gateOn) maybeShowGate();
+        if (!gateOn && !gateActive) openCard();
       }).catch(function () {
         busy = false;
         el.lockGo.disabled = false;
@@ -1623,6 +2077,7 @@
     if (locked) return; // 没答对密语，什么都跳不到
     if (el.timeGate && el.timeGate.classList.contains('show')) return; // 没到点不许跳过
     clearFlow();
+    hideGateOverlays();
     opened = true;
     ended = true;
     awaitingPage = false;
@@ -1639,10 +2094,7 @@
     renderTitle(true);
     /* 多页一并铺开：分页符折叠成换行 */
     el.msg.textContent = C.splitMessage(cfg.message).join('\n');
-    if (photos.length) {
-      showPhoto(0);
-      el.photoWrap.classList.add('show');
-    }
+    if (photos.length) presentPhotos();
 
     runPranks(true); // 跳过的朋友也别错过彩蛋
 
@@ -1666,12 +2118,14 @@
 
   /* ---------- 结尾按钮 ---------- */
   el.replay.addEventListener('click', function () { location.reload(); });
-  /* 「回 TA 一张」：收发对调、带去编辑器预填，来往就成了一条线 */
+  /* 「回 TA 一张」：收发对调、带去编辑器预填；
+   * 原卡标题作 replyTitle 同行，编辑器据此生成引用式引言，来往就成了一条线 */
   function refreshMakeHref() {
     el.make.href = 'index.html#' + C.toHash(Object.assign({}, cfg, {
       to: cfg.from,
       from: cfg.to,
-      custom: 'off'
+      custom: 'off',
+      replyTitle: cfg.title
     }));
   }
   refreshMakeHref();

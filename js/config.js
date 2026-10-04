@@ -38,7 +38,12 @@
     shine: 'off',                           // 标题流光烫金
     doodle: 'off',                          // 标题上方简笔涂鸦
     spectrum: 'on',                         // 随音乐律动（有音乐时频谱条）
-    trail: 'on'                             // 触点粒子拖尾
+    trail: 'on',                            // 触点粒子拖尾
+    photoFx: '',                            // 照片滤镜：''=原色 / old 老照片 / mono 黑白
+    photoScratch: 'off',                    // 照片刮刮乐：拍立得先盖涂层，刮开才见
+    photoCompare: 'off',                    // 双图对比：前两张照片做成左右擦除对比
+    trace: null,                            // 描红门槛笔迹：{ strokes:[...] }，制作者写下 TA 的名字
+    replyTitle: ''                          // 回礼引用：原卡标题，编辑器据此生成引言（播放端不展示）
   };
 
   /* ---------- 场景预设：切换场景时，未手动编辑过的文案会跟随预设 ---------- */
@@ -113,6 +118,62 @@
         message: '新居落成，灯火可亲。\n愿新家盛满笑声，\n日子越过越亮堂。'
       }
     },
+    mothers: {
+      label: '母亲节',
+      preset: {
+        title: '妈妈辛苦了',
+        message: '你把最好的都给了我，\n却总说自己不缺什么。\n这一次，换我来疼你。'
+      }
+    },
+    fathers: {
+      label: '父亲节',
+      preset: {
+        title: '爸爸辛苦了',
+        message: '你的爱不太会说出口，\n都藏在默默做的事里。\n我都懂，也都记得。'
+      }
+    },
+    yuanxiao: {
+      label: '元宵',
+      preset: {
+        title: '元宵团圆',
+        message: '灯火一亮，年就算过圆了。\n愿你碗里汤圆甜，\n身边人常伴，好梦都圆。'
+      }
+    },
+    dragonboat: {
+      label: '端午',
+      preset: {
+        title: '端午安康',
+        message: '粽叶包住好日子，\n艾草挂上门楣。\n愿你安康顺遂，诸邪退散。'
+      }
+    },
+    children: {
+      label: '儿童节',
+      preset: {
+        title: '儿童节快乐',
+        message: '愿你永远有孩子的眼睛，\n看什么都新鲜，\n摔倒了也能笑出声。'
+      }
+    },
+    sorry: {
+      label: '道歉',
+      preset: {
+        title: '对不起',
+        message: '那句话说出口我就后悔了。\n对不起，是我的不对。\n愿意的话，我们重新开始。'
+      }
+    },
+    comfort: {
+      label: '慰问',
+      preset: {
+        title: '会好起来的',
+        message: '难的日子不会一直难，\n你已经撑了很久，很了不起了。\n我在，随时都在。'
+      }
+    },
+    exam: {
+      label: '考试加油',
+      preset: {
+        title: '考试加油',
+        message: '你熬过的夜、刷过的题，\n都会在考场上变成底气。\n稳稳地写，我在外面等你。'
+      }
+    },
     universal: {
       label: '通用',
       preset: {
@@ -157,7 +218,8 @@
   var OPENINGS = {
     auto:    { label: '自动' },
     scratch: { label: '刮刮卡' },
-    fog:     { label: '拂晓雾' }
+    fog:     { label: '拂晓雾' },
+    wish:    { label: '许愿天灯', tip: '收卡人写一句心愿放上天，灯升起来贺卡才开始' }
   };
 
   /* ---------- 收尾互动皮肤 ---------- */
@@ -169,7 +231,9 @@
   /* ---------- 开启门槛：正式内容前加一道轻交互 ---------- */
   var GATES = {
     off:    { label: '无' },
-    slider: { label: '滑动解锁' }
+    slider: { label: '滑动解锁' },
+    trace:  { label: '描红解锁', tip: '到「内容」页写下 TA 的名字，收卡人照着笔迹描出来才开门' },
+    jigsaw: { label: '照片拼图', tip: '把 TA 的照片打乱，轻触两块交换，拼回完整才开门' }
   };
 
   /* ---------- 藏头诗：四句藏头现成语，纯本地、可改 ---------- */
@@ -246,11 +310,26 @@
       name: '屏风夜帖',
       desc: '墨夜 · 萤火 · 电脑横屏',
       cfg: { occasion: 'thanks', layout: 'folding', theme: 'ink', effect: 'fireflies', font: 'kai', title: '谢谢你', message: '谢谢你来过我的生活，\n像冬天里的一杯热茶。\n这份心意，记得收好。' }
+    },
+    {
+      name: '慈晖满纸',
+      desc: '樱贝 · 樱花',
+      cfg: { occasion: 'mothers', theme: 'sakura', effect: 'petals', font: 'kai', title: '妈妈辛苦了', message: '你把最好的都给了我，\n却总说自己不缺什么。\n这一次，换我来疼你。' }
+    },
+    {
+      name: '粽叶安康',
+      desc: '雾青 · 蒲公英',
+      cfg: { occasion: 'dragonboat', theme: 'midnight', effect: 'dandelion', font: 'song', title: '端午安康', message: '粽叶包住好日子，\n艾草挂上门楣。\n愿你安康顺遂，诸邪退散。' }
+    },
+    {
+      name: '金榜题名',
+      desc: '特刊 · 星空',
+      cfg: { occasion: 'exam', theme: 'paper', effect: 'starfield', font: 'song', title: '考试加油', message: '你熬过的夜、刷过的题，\n都会在考场上变成底气。\n稳稳地写，我在外面等你。' }
     }
   ];
 
   /* ---------- 字段长度限制 ---------- */
-  var LIMITS = { to: 16, title: 24, from: 16, message: 500 };
+  var LIMITS = { to: 16, title: 24, from: 16, message: 500, replyTitle: 24 };
 
   /* 音乐限制：
    * MUSIC_MAX_CHARS  —— 单条音乐 dataURI 的最大字符数（约 6MB 二进制）
@@ -308,6 +387,27 @@
     return v;
   }
 
+  /* 量化笔迹校验（手写署名与描红门槛共用）：逐条清洗，坏了整条丢 */
+  function cleanStrokes(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.strokes)) return null;
+    var strokes = [], totalPts = 0;
+    for (var si = 0; si < raw.strokes.length && strokes.length < SIGN_MAX_STROKES; si++) {
+      var st = raw.strokes[si];
+      if (!st || !Array.isArray(st.p) || st.p.length < 4) continue;
+      var pts = [], bad = false;
+      for (var pj = 0; pj < st.p.length && pj < 2400; pj++) {
+        var pv = Math.round(Number(st.p[pj]));
+        if (isNaN(pv)) { bad = true; break; }
+        pts.push(Math.max(0, Math.min(4000, pv)));
+        totalPts++;
+      }
+      if (bad || pts.length < 4) continue;
+      strokes.push({ w: Math.max(1, Math.min(8, Math.round(Number(st.w)) || 3)), p: pts });
+      if (totalPts >= SIGN_MAX_POINTS) break;
+    }
+    return strokes.length ? { strokes: strokes } : null;
+  }
+
   /* 任意输入 -> 一份完整、合法、可安全播放的配置（永不抛错） */
   function sanitize(input) {
     var raw = (input && typeof input === 'object') ? input : {};
@@ -319,6 +419,8 @@
     var title = cleanStr(raw.title, LIMITS.title);   if (title) cfg.title = title;
     var from = cleanStr(raw.from, LIMITS.from);      if (from) cfg.from = from;
     var message = cleanStr(raw.message, LIMITS.message, true); if (message) cfg.message = message;
+    /* 回礼引用：只带原卡标题，编辑器用来生成引言，播放端不展示 */
+    var replyTitle = cleanStr(raw.replyTitle, LIMITS.replyTitle); if (replyTitle) cfg.replyTitle = replyTitle;
 
     if (validOccasion(raw.occasion)) cfg.occasion = raw.occasion;
     if (validTheme(raw.theme)) cfg.theme = raw.theme;
@@ -359,25 +461,11 @@
         }
       }
     }
-    /* 手写署名：量化笔划数据，逐条校验（永不抛错，坏了就当没写） */
-    if (raw.sign && typeof raw.sign === 'object' && Array.isArray(raw.sign.strokes)) {
-      var strokes = [], totalPts = 0;
-      for (var si = 0; si < raw.sign.strokes.length && strokes.length < SIGN_MAX_STROKES; si++) {
-        var st = raw.sign.strokes[si];
-        if (!st || !Array.isArray(st.p) || st.p.length < 4) continue;
-        var pts = [], bad = false;
-        for (var pj = 0; pj < st.p.length && pj < 2400; pj++) {
-          var pv = Math.round(Number(st.p[pj]));
-          if (isNaN(pv)) { bad = true; break; }
-          pts.push(Math.max(0, Math.min(4000, pv)));
-          totalPts++;
-        }
-        if (bad || pts.length < 4) continue;
-        strokes.push({ w: Math.max(1, Math.min(8, Math.round(Number(st.w)) || 3)), p: pts });
-        if (totalPts >= SIGN_MAX_POINTS) break;
-      }
-      if (strokes.length) cfg.sign = { strokes: strokes };
-    }
+    /* 手写署名与描红门槛：量化笔划数据，逐条校验（永不抛错，坏了就当没写） */
+    var signStrokes = cleanStrokes(raw.sign);
+    if (signStrokes) cfg.sign = signStrokes;
+    var traceStrokes = cleanStrokes(raw.trace);
+    if (traceStrokes) cfg.trace = traceStrokes;
     /* 自定义信笺：'off' 或用户上传的 HTML 原文（截断到上限） */
     if (raw.custom === 'off' || raw.custom == null || raw.custom === '') {
       cfg.custom = 'off';
@@ -399,9 +487,11 @@
     if (Object.prototype.hasOwnProperty.call(ORACLES, raw.oracle)) cfg.oracle = raw.oracle;
     if (Object.prototype.hasOwnProperty.call(GATES, raw.gate)) cfg.gate = raw.gate;
     /* 布尔型开关：只认 'on' / 'off' 两个值 */
-    ['shake', 'shine', 'doodle', 'spectrum', 'trail'].forEach(function (k) {
+    ['shake', 'shine', 'doodle', 'spectrum', 'trail', 'photoScratch', 'photoCompare'].forEach(function (k) {
       if (raw[k] === 'on' || raw[k] === 'off') cfg[k] = raw[k];
     });
+    /* 照片滤镜：''=原色，其余只认注册过的两档 */
+    if (raw.photoFx === 'old' || raw.photoFx === 'mono') cfg.photoFx = raw.photoFx;
     /* 定时开启：0=不限制；否则须为合法的时间戳（毫秒） */
     var ua = Number(raw.unlockAt);
     if (isFinite(ua) && ua > 0) cfg.unlockAt = Math.floor(ua);

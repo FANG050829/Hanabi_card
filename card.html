@@ -54,12 +54,24 @@
           <p class="card-msg" id="cardMsg"></p>
         </div>
 
-        <!-- 照片：拍立得式一叠（可选，多张轻触翻看） -->
+        <!-- 照片：拍立得式一叠（可选，多张轻触翻看；可切换刮刮乐与双图对比） -->
         <div class="photo-wrap" id="photoWrap">
           <figure class="photo" id="photoFig">
             <img id="photoImg" alt="照片" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+            <canvas class="photo-scratch-cv" id="photoScratchCv" hidden aria-label="刮开照片涂层"></canvas>
             <figcaption class="photo-count" id="photoCount" hidden>1 / 2</figcaption>
           </figure>
+          <!-- 双图对比：拖动中间的把手，左右擦开看前后两张 -->
+          <div class="photo-cmp" id="photoCmp" hidden>
+            <div class="cmp-box" id="cmpBox">
+              <img class="cmp-img" id="cmpAfter" alt="对比照片">
+              <div class="cmp-top" id="cmpTop"><img class="cmp-img" id="cmpBefore" alt="对比照片"></div>
+              <span class="cmp-tag cmp-tag-l" aria-hidden="true">前</span>
+              <span class="cmp-tag cmp-tag-r" aria-hidden="true">后</span>
+              <div class="cmp-handle" id="cmpHandle" aria-hidden="true"><i></i></div>
+            </div>
+            <p class="cmp-tip">左右拖动 · 看这两张照片</p>
+          </div>
         </div>
 
         <!-- 自定义信笺：用户上传的 HTML（占位符替换后沙盒展示） -->
@@ -179,6 +191,14 @@
 
       <p class="open-hint" aria-hidden="true">点 按 开 启</p>
 
+      <!-- 许愿天灯开场：写一句心愿放上天，灯升起来贺卡才开始 -->
+      <div class="wish-box" id="wishBox" hidden>
+        <p class="wish-title">放一盏天灯给 TA</p>
+        <input type="text" id="wishText" maxlength="18" placeholder="写一句心愿（可不写）" autocomplete="off">
+        <button class="btn btn-primary" id="wishGo" type="button">放 灯</button>
+        <button class="btn-text wish-skip" id="wishSkip" type="button">不放灯，直接开启 ›</button>
+      </div>
+
       <!-- 密语解锁：上锁的卡要答对密语才能打开 -->
       <div class="lock-box" id="lockBox" hidden>
         <input type="text" id="lockPass" placeholder="输入制作者告诉你的密语" autocomplete="off" maxlength="32">
@@ -199,6 +219,21 @@
       <div class="gs-thumb" id="gsThumb" aria-hidden="true">❯</div>
     </div>
     <p class="gs-tip">按住圆钮，滑到最右开启</p>
+  </div>
+
+  <!-- 开启门槛：描红解锁（照着制作者留下的笔迹，描出 TA 的名字） -->
+  <div class="gate-trace" id="gateTrace" hidden tabindex="0" role="button" aria-label="照着浅色笔迹描出这个名字，描好即开门">
+    <div class="gt-pad" id="gtPad">
+      <canvas class="gt-under" id="gtUnder" aria-hidden="true"></canvas>
+      <canvas class="gt-cv" id="gtCv" aria-label="照着浅色笔迹描出这个名字"></canvas>
+    </div>
+    <p class="gt-tip">照着浅色笔迹 · 描出 TA 的名字</p>
+  </div>
+
+  <!-- 开启门槛：照片拼图（轻触两块交换，拼回完整的照片） -->
+  <div class="gate-jigsaw" id="gateJigsaw" hidden tabindex="0" role="button" aria-label="轻触两块拼图交换位置，拼出完整照片开门">
+    <div class="jz-grid" id="jzGrid" role="grid" aria-label="照片拼图"></div>
+    <p class="jz-tip">轻触两块拼图交换位置 · 拼出完整照片</p>
   </div>
 
   <!-- 定时开启：到点前盖在最上面，到点自动揭开 -->

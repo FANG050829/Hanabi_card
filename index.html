@@ -47,6 +47,7 @@
       <nav class="head-actions">
         <button class="btn btn-text" id="clearBtn" type="button" title="清空所有内容，从头开始">清空重填</button>
         <button class="btn btn-text" id="luckyBtn" type="button" title="随机换一套场景与样式">来点手气</button>
+        <a class="btn btn-text" href="gallery.html" title="看看别人做的卡">灵感集市</a>
         <a class="btn btn-text" href="https://github.com/FANG050829/Hanabi" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </header>
@@ -67,7 +68,7 @@
           <section class="pane p-active" data-pane="tpl" aria-label="灵感模板">
             <div class="pane-head">
               <h3>灵感样式</h3>
-              <p>九套成品一键套用，套用后到「内容」「样式」页微调</p>
+              <p>十二套成品一键套用，套用后到「内容」「样式」页微调</p>
             </div>
             <div class="tpl-grid" id="templateStrip"></div>
           </section>
@@ -97,6 +98,14 @@
               <span class="tip-inline">单独一行「---」= 翻页</span>
             </div>
             <div class="chip-group" id="poemRow" role="group" aria-label="选一句藏头诗" hidden></div>
+            <!-- 引用式回礼：从「回 TA 一张」进来时，把原卡标题带回来当引言 -->
+            <div class="quote-bar" id="quoteBar" hidden>
+              <span class="quote-text" id="quoteText"></span>
+              <span class="quote-actions">
+                <button class="btn btn-text btn-sm" id="quoteApply" type="button" title="把原卡标题写进祝福开头，作为回礼的引言">引用进正文</button>
+                <button class="btn btn-text btn-sm" id="quoteDrop" type="button" title="不再显示这条引用">不用了</button>
+              </span>
+            </div>
             <div class="field">
               <label for="fFrom">署名</label>
               <input type="text" id="fFrom" maxlength="16" placeholder="惦记你的人" autocomplete="off">
@@ -111,6 +120,14 @@
               <span class="music-meta" id="photoMeta">不放照片，纯净文字</span>
             </div>
             <div class="photo-strip" id="photoStrip" hidden></div>
+            <div class="switch-list photo-opts" id="photoOpts" hidden>
+              <label class="sw-row"><span class="sw-text">照片刮刮乐 <span class="sw-tip">拍立得先盖银膜，刮开才见照片</span></span><input type="checkbox" id="swPhotoScratch"><span class="slider"></span></label>
+              <label class="sw-row"><span class="sw-text">双图对比 <span class="sw-tip">前两张照片做成左右擦开的前后对比</span></span><input type="checkbox" id="swPhotoCompare"><span class="slider"></span></label>
+            </div>
+            <div class="photo-fx-row" id="photoFxRow" hidden>
+              <span class="photo-fx-label">照片滤镜</span>
+              <div class="chip-group" id="photoFxGroup" role="radiogroup" aria-label="照片滤镜"></div>
+            </div>
 
             <div class="sub-label">语音祝福 <span class="sub-tip">可选，录一段想说的话，点开贺卡即播</span></div>
             <div class="music-block">
@@ -239,6 +256,17 @@
             </div>
             <div class="sub-label">开启门槛 <span class="sub-tip">正式内容前加一道轻交互，跟密语、定时可叠加</span></div>
             <div class="chip-group" id="gateGroup" role="radiogroup" aria-label="开启门槛"></div>
+            <!-- 描红解锁的录制板：写下 TA 的名字，收卡人照着描 -->
+            <div class="trace-rec" id="traceRec" hidden>
+              <div class="signpad" id="tracepad">
+                <canvas id="tracePadCanvas" aria-label="写下 TA 的名字，收卡人将照着描红"></canvas>
+                <span class="signpad-hint" id="traceHint">在这里写下 TA 的名字</span>
+              </div>
+              <div class="signpad-tools">
+                <button class="btn btn-ghost btn-sm" id="traceClear" type="button">重写</button>
+                <span class="music-meta" id="traceMeta">收卡人要照着这笔迹描出来才能开门</span>
+              </div>
+            </div>
             <p class="tip" id="guardTip">密语只在双方浏览器里加解密，不上传服务器；设了定时，到点前对方只看到倒计时。</p>
             <div class="send-grid">
               <div class="send-item">

@@ -2898,3 +2898,364 @@ body.oracle-box .blindbox { display: block; }
   z-index: 65;
   pointer-events: none;
 }
+
+/* ============================================================
+ * 开启门槛·描红解锁：制作者的笔迹铺成浅底，照着描出来开门
+ * ============================================================ */
+.gate-trace {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 55; /* 与滑动门槛同层：盖过开场浮层(50)，被定时门(60)盖住 */
+  display: grid;
+  place-content: center;
+  gap: 18px;
+  background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity .5s ease;
+}
+.gate-trace.done { opacity: 0; pointer-events: none; }
+.gt-pad {
+  position: relative;
+  width: min(360px, 86vw);
+  aspect-ratio: 340 / 110; /* 与录制板同比例，笔迹不变形 */
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 24px 60px rgba(30, 32, 26, .14);
+  overflow: hidden;
+}
+.gt-under, .gt-cv {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+.gt-cv { cursor: crosshair; touch-action: none; }
+.gt-tip {
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+ * 开启门槛·照片拼图：轻触两块交换，拼回完整的照片
+ * ============================================================ */
+.gate-jigsaw {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 55;
+  display: grid;
+  place-content: center;
+  gap: 18px;
+  background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity .5s ease;
+}
+.gate-jigsaw.done { opacity: 0; pointer-events: none; }
+.jz-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(300px, 76vw);
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  outline: 1px solid var(--hairline-strong);
+  box-shadow: 0 24px 60px rgba(30, 32, 26, .18);
+}
+/* 三列无间隙拼满：每块用 background-size 300% 精确取到照片的三分之一 */
+.jz-tile {
+  background-size: 300% 300%;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bg-0) 72%, transparent);
+  transition: transform .18s var(--settle), box-shadow .18s ease, filter .2s ease;
+}
+.jz-tile:hover { filter: brightness(1.06); }
+.jz-tile.pick {
+  transform: scale(.92);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  filter: brightness(1.08);
+  z-index: 2;
+}
+.jz-grid.solved .jz-tile {
+  cursor: default;
+  box-shadow: inset 0 0 0 1px transparent;
+  animation: jzPop .45s var(--settle);
+}
+@keyframes jzPop {
+  0% { transform: scale(.94); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+.jz-tip {
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+ * 开场·许愿天灯：写一句心愿，放一盏灯上天，贺卡才开始
+ * ============================================================ */
+body.open-wish .env, body.open-wish .gift, body.open-wish .open-ground { display: none; }
+body.open-wish .open-hint { visibility: hidden; }
+.wish-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(320px, 78vw);
+  padding: 26px 22px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 24px 60px rgba(30, 32, 26, .14);
+  animation: envFloat 3.4s ease-in-out infinite;
+}
+.wish-title {
+  font-family: var(--font-song);
+  font-size: 1.02rem;
+  letter-spacing: .2em;
+  text-indent: .2em;
+  color: var(--ink);
+}
+.wish-box input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg-0);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.wish-box input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.wish-box .btn { min-width: 140px; }
+.wish-skip {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.wish-skip:hover { color: var(--ink-soft); }
+/* 升空的天灯：主体是暖色灯身，main 那盏载着心愿文字 */
+.wish-lantern {
+  position: fixed;
+  z-index: 52; /* 开场浮层(50)之上：浮层淡出时灯还在升 */
+  pointer-events: none;
+  animation: wishRise 3.6s linear forwards;
+  filter: drop-shadow(0 10px 30px rgba(255, 179, 92, .35));
+}
+.wish-lantern i {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.32;
+  background: linear-gradient(180deg, #ffe7bd, #ffb35c 55%, #c97b3d);
+  clip-path: polygon(10% 16%, 50% 0%, 90% 16%, 74% 100%, 26% 100%);
+  animation: wishSway 2.4s ease-in-out infinite alternate;
+}
+.wish-lantern i::after {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 7%;
+  width: 16%; height: 9%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: #fff6df;
+  box-shadow: 0 0 12px 4px rgba(255, 214, 140, .9);
+  animation: wishFlicker 1.1s ease-in-out infinite;
+}
+.wish-lantern .wl-text {
+  position: absolute;
+  top: 44%; left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-song);
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: #6e4218;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+  box-sizing: border-box;
+}
+@keyframes wishRise {
+  0%   { transform: translateY(0) scale(1); opacity: 0; }
+  8%   { opacity: 1; }
+  82%  { opacity: 1; }
+  100% { transform: translateY(-76vh) scale(.8); opacity: 0; }
+}
+@keyframes wishSway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes wishFlicker { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ============================================================
+ * 照片玩法：滤镜 / 刮刮乐涂层 / 双图对比
+ * ============================================================ */
+/* 老照片：泛黄 + 边缘暗角；黑白：去色提对比 */
+.photo.fx-old img,
+.fx-old .cmp-img { filter: sepia(.45) saturate(.72) contrast(.94) brightness(1.03); }
+.photo.fx-mono img,
+.fx-mono .cmp-img { filter: grayscale(1) contrast(1.06); }
+.photo.fx-old::after {
+  content: '';
+  position: absolute;
+  top: 10px; left: 10px; right: 10px; bottom: 12px;
+  border-radius: 3px;
+  background: radial-gradient(120% 120% at 50% 42%, transparent 58%, rgba(60, 42, 20, .2) 100%);
+  pointer-events: none;
+}
+.cmp-box.fx-old::after {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 6px;
+  background: radial-gradient(120% 120% at 50% 42%, transparent 58%, rgba(60, 42, 20, .2) 100%);
+  pointer-events: none;
+  z-index: 3;
+}
+/* 刮刮乐涂层：盖在照片上，刮够自动揭走 */
+.photo-scratch-cv {
+  position: absolute;
+  top: 10px; left: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 22px);
+  border-radius: 3px;
+  touch-action: none;
+  cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" fill="%23e8e2d2" stroke="%23a89a7c" stroke-width="2.4"/><circle cx="14" cy="14" r="6.5" fill="none" stroke="%23c9b99a" stroke-width="1.6"/></svg>') 14 14, crosshair;
+}
+.photo-scratch-cv.cleared {
+  opacity: 0;
+  transition: opacity .6s ease;
+  pointer-events: none;
+}
+/* 双图对比：左右两张照片，中间一枚把手，拖动擦开 */
+.photo-cmp {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.cmp-box {
+  position: relative;
+  width: min(320px, 82%);
+  aspect-ratio: 4 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fffdf8;
+  box-shadow:
+    inset 0 0 0 1px rgba(35, 37, 32, .06),
+    0 14px 34px rgba(30, 32, 26, .18);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.cmp-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+}
+/* 上层（前）按把手位置裁开，里层图片始终保持整个盒子的宽度 */
+.cmp-top {
+  position: absolute;
+  top: 0; bottom: 0; left: 0;
+  width: 50%;
+  overflow: hidden;
+}
+.cmp-top .cmp-img { width: auto; } /* JS 会按盒宽写死，防止跟随父级收窄 */
+.cmp-handle {
+  position: absolute;
+  top: 0; bottom: 0; left: 50%;
+  width: 2px;
+  transform: translateX(-1px);
+  background: rgba(255, 253, 248, .95);
+  box-shadow: 0 0 8px rgba(30, 32, 26, .35);
+  pointer-events: none;
+  z-index: 2;
+}
+.cmp-handle i {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 2px 10px rgba(30, 32, 26, .3);
+}
+.cmp-handle i::before, .cmp-handle i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 6px; height: 6px;
+  border-top: 1.8px solid var(--accent);
+  border-right: 1.8px solid var(--accent);
+}
+.cmp-handle i::before { left: 7px; transform: translateY(-50%) rotate(-135deg); }
+.cmp-handle i::after { right: 7px; transform: translateY(-50%) rotate(45deg); }
+.cmp-tag {
+  position: absolute;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(35, 37, 32, .55);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-indent: .18em;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.cmp-tag-l { left: 10px; }
+.cmp-tag-r { right: 10px; }
+.cmp-tip {
+  font-size: 11px;
+  letter-spacing: .24em;
+  text-indent: .24em;
+  color: var(--ink-faint);
+}
+
+/* ============================================================
+ * 编辑器：引用式回礼提示条 / 照片玩法选项 / 描红录制板
+ * ============================================================ */
+.quote-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -8px 0 20px;
+  padding: 9px 8px 9px 14px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: var(--ink-soft);
+}
+.quote-actions { display: flex; gap: 2px; flex: none; }
+.photo-opts { margin-top: 12px; }
+.photo-fx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.photo-fx-label {
+  flex: none;
+  font-size: 12px;
+  letter-spacing: .06em;
+  color: var(--ink-soft);
+}
+.trace-rec { margin-top: 12px; }
